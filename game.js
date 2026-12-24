@@ -367,21 +367,37 @@
   }
 
   class AltitudeRing {
-    constructor({ index, radiusRatio, angle = 0, targetAngle = 0, color = '#2dd4bf' }) {
+    constructor({ index, radiusRatio, stepCount = 8, startStep = 0, targetStep = 0, color = '#2dd4bf' }) {
       this.index = index;
       this.radiusRatio = radiusRatio;
-      this.angle = angle;
-      this.targetAngle = targetAngle;
+      this.stepCount = stepCount;
+      this.stepAngle = (Math.PI * 2) / stepCount;
+      this.currentStep = startStep;
+      this.targetStep = targetStep;
+      this.angle = startStep * this.stepAngle;
+      this.targetRotation = this.angle;
+      this.targetAngle = targetStep * this.stepAngle;
       this.color = color;
-      this.notchAngle = 0; // Local angle of alignment notch
       this.hovered = false;
+      this.selected = false;
     }
 
-    rotateBy(deltaRad) {
-      this.angle = (this.angle + deltaRad) % (Math.PI * 2);
+    stepBy(deltaSteps) {
+      this.currentStep = (this.currentStep + deltaSteps + this.stepCount) % this.stepCount;
+      this.targetRotation += deltaSteps * this.stepAngle;
     }
 
-    isAligned(tolerance = 0.22) {
+    update() {
+      // Smoothly interpolate toward targetRotation
+      const diff = this.targetRotation - this.angle;
+      if (Math.abs(diff) < 0.002) {
+        this.angle = this.targetRotation;
+      } else {
+        this.angle += diff * 0.18;
+      }
+    }
+
+    isAligned(tolerance = 0.08) {
       const diff = Math.atan2(
         Math.sin(this.angle - this.targetAngle),
         Math.cos(this.angle - this.targetAngle)
@@ -395,15 +411,37 @@
 
       ctx.save();
       ctx.translate(cx, cy);
+
+      // Fixed alignment position detents on the ring track
+      for (let i = 0; i < this.stepCount; i++) {
+        const a = i * this.stepAngle;
+        const isTarget = i === this.targetStep;
+        ctx.fillStyle = isTarget
+          ? 'rgba(251, 191, 36, 0.55)'
+          : 'rgba(148, 163, 184, 0.25)';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r, Math.sin(a) * r, isTarget ? 3.5 : 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.rotate(this.angle);
+
+      // Selection halo
+      if (this.selected) {
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.22)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Main ring circle
       ctx.strokeStyle = aligned
-        ? 'rgba(251, 191, 36, 0.85)'
-        : this.hovered
-          ? 'rgba(125, 249, 255, 0.75)'
+        ? 'rgba(251, 191, 36, 0.88)'
+        : this.selected || this.hovered
+          ? 'rgba(125, 249, 255, 0.85)'
           : 'rgba(45, 212, 191, 0.45)';
-      ctx.lineWidth = aligned ? 3 : 2;
+      ctx.lineWidth = aligned || this.selected ? 3 : 2;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -424,7 +462,7 @@
       // Alignment notch marker on the ring
       ctx.fillStyle = aligned ? '#fbbf24' : '#5eead4';
       ctx.beginPath();
-      ctx.arc(r, 0, 5.5, 0, Math.PI * 2);
+      ctx.arc(r, 0, 6, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
@@ -455,11 +493,9 @@
     }
 
     trigger(astrolabe) {
-      const ring = astrolabe.rings[this.ringIndex];
-      if (ring) {
-        ring.rotateBy(Math.PI / 6);
-        this.activeFlash = 1;
-      }
+      astrolabe.selectRing(this.ringIndex);
+      astrolabe.rotateSelectedRing(1);
+      this.activeFlash = 1;
     }
 
     draw(ctx) {
@@ -492,10 +528,13 @@
   class AstrolabeDevice {
     constructor() {
       this.rings = [
-        new AltitudeRing({ index: 0, radiusRatio: 0.42, angle: 0.6, targetAngle: 0 }),
-        new AltitudeRing({ index: 1, radiusRatio: 0.66, angle: 2.1, targetAngle: Math.PI * 0.5 }),
-        new AltitudeRing({ index: 2, radiusRatio: 0.9, angle: 4.0, targetAngle: Math.PI })
+        new AltitudeRing({ index: 0, radiusRatio: 0.42, stepCount: 8, startStep: 2, targetStep: 0 }),
+        new AltitudeRing({ index: 1, radiusRatio: 0.66, stepCount: 8, startStep: 5, targetStep: 2 }),
+        new AltitudeRing({ index: 2, radiusRatio: 0.9, stepCount: 8, startStep: 1, targetStep: 4 })
       ];
+      this.selectedRingIndex = 0;
+      this.rings[0].selected = true;
+      this.allAligned = false;
 
       this.switches = [
         new AlignmentSwitch({ id: 0, ringIndex: 0, angle: -Math.PI * 0.75, label: 'R1' }),
@@ -524,14 +563,29 @@
       };
     }
 
+    selectRing(index) {
+      if (index < 0 || index >= this.rings.length) return;
+      this.selectedRingIndex = index;
+      this.rings.forEach((r, i) => {
+        r.selected = i === index;
+      });
+    }
+
+    rotateSelectedRing(deltaSteps) {
+      const ring = this.rings[this.selectedRingIndex];
+      if (ring) ring.stepBy(deltaSteps);
+    }
+
     update(w, h) {
       const { cx, cy, baseRadius } = this.getGeometry(w, h);
+      this.rings.forEach((r) => r.update());
       this.markers.forEach((m, idx) => {
         m.updatePosition(cx, cy, baseRadius);
         m.aligned = this.rings[idx] ? this.rings[idx].isAligned() : false;
       });
       this.switches.forEach((sw) => sw.updatePosition(cx, cy, baseRadius));
       this.paths.forEach((p) => p.update());
+      this.allAligned = this.rings.every((r) => r.isAligned());
     }
 
     handlePointerMove(px, py) {
@@ -544,6 +598,13 @@
         m.hovered = m.contains(px, py);
         if (m.hovered) overInteractive = true;
       }
+      const { cx, cy, baseRadius } = this.getGeometry(width, height);
+      const dist = Math.hypot(px - cx, py - cy);
+      for (const r of this.rings) {
+        const ringR = baseRadius * r.radiusRatio;
+        r.hovered = Math.abs(dist - ringR) <= 14;
+        if (r.hovered) overInteractive = true;
+      }
       return overInteractive;
     }
 
@@ -551,6 +612,17 @@
       for (const sw of this.switches) {
         if (sw.contains(px, py)) {
           sw.trigger(this);
+          return true;
+        }
+      }
+      const { cx, cy, baseRadius } = this.getGeometry(width, height);
+      const dist = Math.hypot(px - cx, py - cy);
+      for (const r of this.rings) {
+        const ringR = baseRadius * r.radiusRatio;
+        if (Math.abs(dist - ringR) <= 14) {
+          this.selectRing(r.index);
+          const dir = px >= cx ? 1 : -1;
+          r.stepBy(dir);
           return true;
         }
       }
@@ -620,6 +692,21 @@
   canvas.addEventListener('pointerdown', (e) => {
     if (currentScreen !== 'game') return;
     astrolabe.handlePointerDown(e.clientX, e.clientY);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (currentScreen !== 'game') return;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      astrolabe.rotateSelectedRing(-1);
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      astrolabe.rotateSelectedRing(1);
+    } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+      astrolabe.selectRing((astrolabe.selectedRingIndex + 1) % astrolabe.rings.length);
+    } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+      astrolabe.selectRing((astrolabe.selectedRingIndex + astrolabe.rings.length - 1) % astrolabe.rings.length);
+    } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+      astrolabe.selectRing(Number(e.key) - 1);
+    }
   });
 
   function render(time) {
