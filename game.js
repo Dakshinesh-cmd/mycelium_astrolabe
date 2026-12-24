@@ -1028,12 +1028,20 @@
             : 'Triangulation Complete!';
         hudAlignmentStatus.classList.add('aligned');
       } else {
-        const totalRings = devices.reduce((sum, d) => sum + d.rings.length, 0);
-        const alignedCount = devices.reduce(
-          (sum, d) => sum + d.rings.filter((r) => r.isAligned()).length,
-          0
-        );
-        hudAlignmentStatus.textContent = `Bearings: ${alignedCount} / ${totalRings}`;
+        if (selectedLevel.id === '2') {
+          const leftAligned = leftAstrolabe.rings.filter((r) => r.isAligned()).length;
+          const rightAligned = rightAstrolabe.rings.filter((r) => r.isAligned()).length;
+          const leftTag = leftAstrolabe.allAligned ? 'L ✓' : `L ${leftAligned}/3`;
+          const rightTag = rightAstrolabe.allAligned ? 'R ✓' : `R ${rightAligned}/3`;
+          hudAlignmentStatus.textContent = `${leftTag}  |  ${rightTag}`;
+        } else {
+          const totalRings = devices.reduce((sum, d) => sum + d.rings.length, 0);
+          const alignedCount = devices.reduce(
+            (sum, d) => sum + d.rings.filter((r) => r.isAligned()).length,
+            0
+          );
+          hudAlignmentStatus.textContent = `Bearings: ${alignedCount} / ${totalRings}`;
+        }
         hudAlignmentStatus.classList.remove('aligned');
 
         if (selectedLevel.id === '1' && triangulationsCompleted === 0) {
