@@ -269,6 +269,7 @@
   const hudObjective = document.getElementById('hudObjective');
   const hudAlignmentStatus = document.getElementById('hudAlignmentStatus');
   const hudTimer = document.getElementById('hudTimer');
+  const hudPills = document.querySelectorAll('#hudSwitchPills .hud-pill');
   const nextConstellationBtn = document.getElementById('nextConstellationBtn');
   const retryLevelBtn = document.getElementById('retryLevelBtn');
   const loseToMenuBtn = document.getElementById('loseToMenuBtn');
@@ -1103,6 +1104,17 @@
       devices.forEach((dev) => {
         dev.update(width, height);
         dev.draw(ctx, width, height, time);
+      });
+
+      // Update HUD ring/switch pills for the active keyboard astrolabe
+      hudPills.forEach((pill, idx) => {
+        const ring = activeKeyboardAstrolabe.rings[idx];
+        const sw = activeKeyboardAstrolabe.switches[idx];
+        const locked = sw ? sw.isLocked(time) : false;
+        const aligned = ring ? ring.isAligned() : false;
+        pill.classList.toggle('locked', locked);
+        pill.classList.toggle('aligned', !locked && aligned);
+        pill.textContent = locked ? `R${idx + 1} LOCK` : aligned ? `R${idx + 1} ✓` : `R${idx + 1}`;
       });
 
       const allDevicesAligned = devices.every((dev) => dev.allAligned);
