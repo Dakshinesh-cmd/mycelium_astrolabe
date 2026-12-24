@@ -601,6 +601,13 @@
         new FungalNetworkPath(this.markers[1], this.groveStations[1], false),
         new FungalNetworkPath(this.markers[2], this.groveStations[2], false)
       ];
+
+      // Dormant spore dead-end nodes (activated after tutorial stage 1)
+      this.deadEndNodes = [
+        { angle: Math.PI * 0.28, radiusRatio: 1.32, x: 0, y: 0, warnFlash: 0, hovered: false },
+        { angle: Math.PI * 0.88, radiusRatio: 1.32, x: 0, y: 0, warnFlash: 0, hovered: false },
+        { angle: -Math.PI * 0.48, radiusRatio: 1.32, x: 0, y: 0, warnFlash: 0, hovered: false }
+      ];
     }
 
     getGeometry(w, h) {
@@ -637,6 +644,12 @@
         st.x = cx + Math.cos(st.angle) * r;
         st.y = cy + Math.sin(st.angle) * r;
       });
+      this.deadEndNodes.forEach((dn) => {
+        const r = baseRadius * dn.radiusRatio;
+        dn.x = cx + Math.cos(dn.angle) * r;
+        dn.y = cy + Math.sin(dn.angle) * r;
+        if (dn.warnFlash > 0) dn.warnFlash = Math.max(0, dn.warnFlash - 0.04);
+      });
       this.paths.forEach((p) => p.update());
       this.branchPaths.forEach((p) => p.update());
       this.allAligned = this.rings.every((r) => r.isAligned());
@@ -651,6 +664,12 @@
       for (const m of this.markers) {
         m.hovered = m.contains(px, py);
         if (m.hovered) overInteractive = true;
+      }
+      if (selectedLevel.id === '1' && triangulationsCompleted >= 1) {
+        for (const dn of this.deadEndNodes) {
+          dn.hovered = Math.hypot(px - dn.x, py - dn.y) <= 16;
+          if (dn.hovered) overInteractive = true;
+        }
       }
       const { cx, cy, baseRadius } = this.getGeometry(width, height);
       const dist = Math.hypot(px - cx, py - cy);
@@ -667,6 +686,17 @@
         if (sw.contains(px, py)) {
           sw.trigger(this);
           return true;
+        }
+      }
+      if (selectedLevel.id === '1' && triangulationsCompleted >= 1) {
+        for (const dn of this.deadEndNodes) {
+          if (Math.hypot(px - dn.x, py - dn.y) <= 16) {
+            dn.warnFlash = 1;
+            tutorialBanner.classList.remove('hidden');
+            tutorialText.innerHTML =
+              '<span style="color:#fda4af"><b>Blocked Pathway:</b></span> That dormant spore dead-end cannot carry the signal. Follow the glowing teal/gold routes.';
+            return true;
+          }
         }
       }
       const { cx, cy, baseRadius } = this.getGeometry(width, height);
@@ -795,6 +825,31 @@
         ctx.arc(st.x, st.y, 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+      }
+      if (selectedLevel.id === '1' && triangulationsCompleted >= 1) {
+        this.deadEndNodes.forEach((dn, idx) => {
+          const from = this.markers[idx % this.markers.length];
+          ctx.save();
+          ctx.strokeStyle = dn.warnFlash > 0
+            ? `rgba(244, 63, 94, ${0.45 + dn.warnFlash * 0.5})`
+            : 'rgba(148, 163, 184, 0.25)';
+          ctx.lineWidth = dn.warnFlash > 0 ? 2.5 : 1.5;
+          ctx.setLineDash([3, 6]);
+          ctx.beginPath();
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(dn.x, dn.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = dn.warnFlash > 0 ? '#f43f5e' : 'rgba(100, 116, 139, 0.55)';
+          ctx.strokeStyle = dn.hovered ? '#fda4af' : 'rgba(148, 163, 184, 0.4)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(dn.x, dn.y, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
       }
       for (const ring of this.rings) ring.draw(ctx, cx, cy, baseRadius);
       for (const marker of this.markers) marker.draw(ctx, time);
