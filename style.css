@@ -283,6 +283,26 @@ body {
   background: rgba(120, 53, 15, 0.35);
 }
 
+.hud-objective {
+  font-size: 0.82rem;
+  color: #5eead4;
+  margin-left: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(20, 83, 89, 0.35);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hidden {
+  display: none !important;
+}
+
 @media (max-width: 600px) {
   .level-grid {
     grid-template-columns: 1fr;

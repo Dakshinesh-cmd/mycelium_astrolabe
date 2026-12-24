@@ -265,10 +265,15 @@
   const levelCards = document.querySelectorAll('.level-card');
   const hudLevelNum = document.getElementById('hudLevelNum');
   const hudLevelName = document.getElementById('hudLevelName');
+  const hudObjective = document.getElementById('hudObjective');
   const hudAlignmentStatus = document.getElementById('hudAlignmentStatus');
+  const nextConstellationBtn = document.getElementById('nextConstellationBtn');
 
   let currentScreen = 'menu';
   let selectedLevel = { id: '1', name: 'Spore Awakening' };
+  let triangulationsCompleted = 0;
+  const triangulationsTarget = 3;
+  let constellationSolved = false;
 
   // --- Interactive Game Object Classes ---
 
@@ -725,6 +730,44 @@
       ctx.restore();
     }
 
+    loadConstellation(seedOffset = 0) {
+      const presets = [
+        [0, 2, 4],
+        [1, 5, 7],
+        [3, 6, 0]
+      ];
+      const targets = presets[seedOffset % presets.length];
+      this.rings.forEach((ring, i) => {
+        ring.targetStep = targets[i];
+        ring.targetAngle = targets[i] * ring.stepAngle;
+        ring.currentStep = (targets[i] + 2 + i) % ring.stepCount;
+        ring.angle = ring.currentStep * ring.stepAngle;
+        ring.targetRotation = ring.angle;
+      });
+      this.markers.forEach((m, i) => {
+        m.angle = this.rings[i].targetAngle;
+      });
+      this.allAligned = false;
+    }
+
+    drawTriangulationField(ctx, time) {
+      if (!this.allAligned || this.markers.length < 3) return;
+      const pulse = 0.08 + 0.05 * Math.sin(time * 0.004);
+      ctx.save();
+      ctx.fillStyle = `rgba(251, 191, 36, ${pulse})`;
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(this.markers[0].x, this.markers[0].y);
+      for (let i = 1; i < this.markers.length; i++) {
+        ctx.lineTo(this.markers[i].x, this.markers[i].y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     draw(ctx, w, h, time) {
       const { cx, cy, baseRadius } = this.getGeometry(w, h);
 
@@ -740,6 +783,7 @@
       ctx.restore();
 
       this.drawBearings(ctx, cx, cy, baseRadius);
+      this.drawTriangulationField(ctx, time);
       for (const path of this.branchPaths) path.draw(ctx, cx, cy, time);
       for (const path of this.paths) path.draw(ctx, cx, cy, time);
       for (const st of this.groveStations) {
@@ -779,7 +823,18 @@
   startGameBtn.addEventListener('click', () => {
     hudLevelNum.textContent = selectedLevel.id.padStart(2, '0');
     hudLevelName.textContent = selectedLevel.name;
+    triangulationsCompleted = 0;
+    constellationSolved = false;
+    hudObjective.textContent = `Triangulations: 0 / ${triangulationsTarget}`;
+    nextConstellationBtn.classList.add('hidden');
+    astrolabe.loadConstellation(0);
     showScreen('game');
+  });
+
+  nextConstellationBtn.addEventListener('click', () => {
+    constellationSolved = false;
+    nextConstellationBtn.classList.add('hidden');
+    astrolabe.loadConstellation(triangulationsCompleted);
   });
 
   instructionsBtn.addEventListener('click', () => showScreen('instructions'));
@@ -827,7 +882,18 @@
       astrolabe.draw(ctx, width, height, time);
 
       if (astrolabe.allAligned) {
-        hudAlignmentStatus.textContent = 'All Bearings Aligned';
+        if (!constellationSolved) {
+          constellationSolved = true;
+          triangulationsCompleted = Math.min(triangulationsTarget, triangulationsCompleted + 1);
+          hudObjective.textContent = `Triangulations: ${triangulationsCompleted} / ${triangulationsTarget}`;
+          if (triangulationsCompleted < triangulationsTarget) {
+            nextConstellationBtn.classList.remove('hidden');
+          }
+        }
+        hudAlignmentStatus.textContent =
+          triangulationsCompleted >= triangulationsTarget
+            ? 'Sector Harmonized!'
+            : 'Triangulation Complete!';
         hudAlignmentStatus.classList.add('aligned');
       } else {
         const alignedCount = astrolabe.rings.filter((r) => r.isAligned()).length;
