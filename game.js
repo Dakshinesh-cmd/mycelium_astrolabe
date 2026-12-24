@@ -255,7 +255,8 @@
   const screens = {
     menu: document.getElementById('menuScreen'),
     instructions: document.getElementById('instructionsScreen'),
-    game: document.getElementById('gameScreen')
+    game: document.getElementById('gameScreen'),
+    lose: document.getElementById('loseScreen')
   };
 
   const startGameBtn = document.getElementById('startGameBtn');
@@ -267,7 +268,10 @@
   const hudLevelName = document.getElementById('hudLevelName');
   const hudObjective = document.getElementById('hudObjective');
   const hudAlignmentStatus = document.getElementById('hudAlignmentStatus');
+  const hudTimer = document.getElementById('hudTimer');
   const nextConstellationBtn = document.getElementById('nextConstellationBtn');
+  const retryLevelBtn = document.getElementById('retryLevelBtn');
+  const loseToMenuBtn = document.getElementById('loseToMenuBtn');
   const tutorialBanner = document.getElementById('tutorialBanner');
   const tutorialText = document.getElementById('tutorialText');
 
@@ -279,6 +283,15 @@
   let lastUsedSwitch = null;
   let empNextTime = 0;
   let empWaveAlpha = 0;
+  let levelTimeRemaining = 90;
+  let lastFrameTime = performance.now();
+
+  function formatTime(seconds) {
+    const s = Math.max(0, Math.ceil(seconds));
+    const mins = String(Math.floor(s / 60)).padStart(2, '0');
+    const secs = String(s % 60).padStart(2, '0');
+    return `${mins}:${secs}`;
+  }
 
   // --- Interactive Game Object Classes ---
 
@@ -918,7 +931,7 @@
     });
   });
 
-  startGameBtn.addEventListener('click', () => {
+  function startLevel() {
     hudLevelNum.textContent = selectedLevel.id.padStart(2, '0');
     hudLevelName.textContent = selectedLevel.name;
     triangulationsCompleted = 0;
@@ -935,8 +948,16 @@
     lastUsedSwitch = null;
     empNextTime = performance.now() + 9000;
     empWaveAlpha = 0;
+    levelTimeRemaining = selectedLevel.id === '2' ? 60 : 90;
+    hudTimer.textContent = formatTime(levelTimeRemaining);
+    hudTimer.classList.remove('urgent');
+    lastFrameTime = performance.now();
     showScreen('game');
-  });
+  }
+
+  startGameBtn.addEventListener('click', startLevel);
+  retryLevelBtn.addEventListener('click', startLevel);
+  loseToMenuBtn.addEventListener('click', () => showScreen('menu'));
 
   nextConstellationBtn.addEventListener('click', () => {
     constellationSolved = false;
@@ -996,6 +1017,9 @@
   });
 
   function render(time) {
+    const dt = Math.min(0.1, (time - lastFrameTime) / 1000);
+    lastFrameTime = time;
+
     drawBackground();
     drawCavernSilhouettes();
     drawMyceliumRoots(time);
@@ -1003,6 +1027,14 @@
     updateAndDrawSpores(time);
 
     if (currentScreen === 'game') {
+      if (triangulationsCompleted < triangulationsTarget) {
+        levelTimeRemaining = Math.max(0, levelTimeRemaining - dt);
+        hudTimer.textContent = formatTime(levelTimeRemaining);
+        hudTimer.classList.toggle('urgent', levelTimeRemaining <= 15);
+        if (levelTimeRemaining <= 0) {
+          showScreen('lose');
+        }
+      }
       const devices = getActiveDevices();
       if (selectedLevel.id === '2') {
         // Split-lane ambient divider & bridging hyphae

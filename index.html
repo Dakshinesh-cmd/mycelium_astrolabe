@@ -69,6 +69,7 @@
         <strong id="hudLevelName">Spore Awakening</strong>
         <span id="hudObjective" class="hud-objective">Triangulations: 0 / 3</span>
         <span id="hudAlignmentStatus" class="hud-status">Bearings: 0 / 3</span>
+        <span id="hudTimer" class="hud-timer">01:30</span>
       </div>
       <div class="hud-actions">
         <button id="nextConstellationBtn" class="btn btn-primary btn-small hidden" type="button">Next Constellation</button>
@@ -79,6 +80,20 @@
     <div id="tutorialBanner" class="tutorial-banner hidden" aria-live="polite">
       <strong>Tutorial — Star Alignment:</strong>
       <span id="tutorialText">Click <b>R1–R3</b> or use <b>Arrow Keys</b> (↑/↓ select ring, ←/→ rotate) to align each ring's notch with its golden star target.</span>
+    </div>
+  </section>
+
+  <!-- Lose / Time Expired Screen -->
+  <section id="loseScreen" class="screen" aria-label="Time Expired">
+    <div class="menu-panel instructions-panel">
+      <h2 class="screen-title lose-title">Network Faded</h2>
+      <p class="subtitle" style="text-align: center; margin-bottom: 24px;">
+        The subterranean ambient energy depleted before all star bearings were harmonized.
+      </p>
+      <div class="menu-actions" style="margin-bottom: 0;">
+        <button id="retryLevelBtn" class="btn btn-primary" type="button">Retry Sector</button>
+        <button id="loseToMenuBtn" class="btn btn-secondary" type="button">Back to Menu</button>
+      </div>
     </div>
   </section>
 
