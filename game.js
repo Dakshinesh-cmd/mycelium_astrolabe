@@ -271,10 +271,69 @@
   const hudTimer = document.getElementById('hudTimer');
   const hudPills = document.querySelectorAll('#hudSwitchPills .hud-pill');
   const nextConstellationBtn = document.getElementById('nextConstellationBtn');
+  const muteBtn = document.getElementById('muteBtn');
   const retryLevelBtn = document.getElementById('retryLevelBtn');
   const loseToMenuBtn = document.getElementById('loseToMenuBtn');
   const tutorialBanner = document.getElementById('tutorialBanner');
   const tutorialText = document.getElementById('tutorialText');
+  // --- Lightweight Web Audio Sound Engine ---
+  const SoundEngine = {
+    ctx: null,
+    muted: false,
+    ensureContext() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    },
+    playTone(freq, duration, type = 'sine', volume = 0.08, endFreq = null) {
+      if (this.muted) return;
+      this.ensureContext();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    },
+    playRotate() {
+      this.playTone(320, 0.07, 'triangle', 0.06, 420);
+    },
+    playAlign() {
+      this.playTone(587.33, 0.18, 'sine', 0.08, 880);
+    },
+    playTriangulate() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.32, 'sine', 0.07), i * 70);
+      });
+    },
+    playEmp() {
+      this.playTone(180, 0.45, 'sawtooth', 0.07, 55);
+    },
+    playError() {
+      this.playTone(160, 0.15, 'square', 0.04, 110);
+    },
+    toggleMute() {
+      this.muted = !this.muted;
+      return this.muted;
+    }
+  };
+
+  muteBtn.addEventListener('click', () => {
+    const muted = SoundEngine.toggleMute();
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+  });
+
   const feedbackToast = document.getElementById('feedbackToast');
   let feedbackTimeout = null;
 
@@ -456,8 +515,13 @@
     }
 
     stepBy(deltaSteps) {
+      const wasAligned = this.isAligned();
       this.currentStep = (this.currentStep + deltaSteps + this.stepCount) % this.stepCount;
       this.targetRotation += deltaSteps * this.stepAngle;
+      SoundEngine.playRotate();
+      if (!wasAligned && this.currentStep === this.targetStep) {
+        SoundEngine.playAlign();
+      }
     }
 
     update() {
@@ -572,6 +636,7 @@
 
     trigger(astrolabe) {
       if (this.isLocked(performance.now())) {
+        SoundEngine.playError();
         showFeedback(`Switch ${this.label} is temporarily locked by EMP.`);
         return;
       }
@@ -751,6 +816,7 @@
           const hitPath = distToSegment(px, py, from.x, from.y, dn.x, dn.y) <= 10;
           if (hitNode || hitPath) {
             dn.warnFlash = 1;
+            SoundEngine.playError();
             showFeedback('Blocked Pathway: Dormant spore dead-end cannot carry the signal.');
             return true;
           }
@@ -1084,6 +1150,7 @@
         } else if (timeUntilEmp <= 0) {
           empNextTime = time + 10000;
           empWaveAlpha = 0.8;
+          SoundEngine.playEmp();
           if (lastUsedSwitch) {
             lastUsedSwitch.lockedUntil = time + 4000;
           }
@@ -1121,6 +1188,7 @@
       if (allDevicesAligned) {
         if (!constellationSolved) {
           constellationSolved = true;
+          SoundEngine.playTriangulate();
           triangulationsCompleted = Math.min(triangulationsTarget, triangulationsCompleted + 1);
           hudObjective.textContent = `Triangulations: ${triangulationsCompleted} / ${triangulationsTarget}`;
           if (triangulationsCompleted < triangulationsTarget) {
