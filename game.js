@@ -329,40 +329,68 @@
   }
 
   class FungalNetworkPath {
-    constructor(fromMarker, toMarker) {
+    constructor(fromMarker, toMarker, isTriangulationEdge = true) {
       this.from = fromMarker;
       this.to = toMarker;
+      this.isTriangulationEdge = isTriangulationEdge;
       this.active = false;
+      this.partial = false;
     }
 
     update() {
-      this.active = this.from.aligned && this.to.aligned;
+      const fromAligned = Boolean(this.from.aligned);
+      const toAligned = Boolean(this.to.aligned);
+      this.active = fromAligned && toAligned;
+      this.partial = !this.active && (fromAligned || toAligned);
     }
 
     draw(ctx, cx, cy, time) {
       const midX = (this.from.x + this.to.x) * 0.5;
       const midY = (this.from.y + this.to.y) * 0.5;
-      const cpX = midX + (cx - midX) * 0.25;
-      const cpY = midY + (cy - midY) * 0.25;
+      const pull = this.isTriangulationEdge ? 0.25 : -0.18;
+      const cpX = midX + (cx - midX) * pull;
+      const cpY = midY + (cy - midY) * pull;
 
       ctx.save();
       ctx.lineCap = 'round';
+
+      // Main hyphae strand
       ctx.beginPath();
       ctx.moveTo(this.from.x, this.from.y);
       ctx.quadraticCurveTo(cpX, cpY, this.to.x, this.to.y);
 
       if (this.active) {
         const pulse = 0.65 + 0.35 * Math.sin(time * 0.005);
-        ctx.strokeStyle = `rgba(251, 191, 36, ${0.55 + pulse * 0.35})`;
-        ctx.lineWidth = 3;
-        ctx.shadowColor = 'rgba(251, 191, 36, 0.6)';
-        ctx.shadowBlur = 10;
+        ctx.strokeStyle = `rgba(251, 191, 36, ${0.6 + pulse * 0.35})`;
+        ctx.lineWidth = this.isTriangulationEdge ? 3.2 : 2.4;
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.65)';
+        ctx.shadowBlur = 12;
+      } else if (this.partial) {
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.55)';
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = 'rgba(94, 234, 212, 0.35)';
+        ctx.shadowBlur = 6;
       } else {
-        ctx.strokeStyle = 'rgba(94, 234, 212, 0.28)';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.24)';
+        ctx.lineWidth = 1.6;
         ctx.setLineDash([5, 6]);
       }
       ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.shadowBlur = 0;
+
+      // Traveling bioluminescent pulse along active paths
+      if (this.active) {
+        const t = (time * 0.0007) % 1;
+        const inv = 1 - t;
+        const px = inv * inv * this.from.x + 2 * inv * t * cpX + t * t * this.to.x;
+        const py = inv * inv * this.from.y + 2 * inv * t * cpY + t * t * this.to.y;
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.restore();
     }
   }
@@ -550,9 +578,21 @@
       ];
 
       this.paths = [
-        new FungalNetworkPath(this.markers[0], this.markers[1]),
-        new FungalNetworkPath(this.markers[1], this.markers[2]),
-        new FungalNetworkPath(this.markers[2], this.markers[0])
+        new FungalNetworkPath(this.markers[0], this.markers[1], true),
+        new FungalNetworkPath(this.markers[1], this.markers[2], true),
+        new FungalNetworkPath(this.markers[2], this.markers[0], true)
+      ];
+
+      // Outward branching hyphae connecting star markers to peripheral grove stations
+      this.groveStations = [
+        { angle: -Math.PI * 0.15, radiusRatio: 1.38, x: 0, y: 0, aligned: true },
+        { angle: Math.PI * 0.65, radiusRatio: 1.38, x: 0, y: 0, aligned: true },
+        { angle: Math.PI * 1.15, radiusRatio: 1.38, x: 0, y: 0, aligned: true }
+      ];
+      this.branchPaths = [
+        new FungalNetworkPath(this.markers[0], this.groveStations[0], false),
+        new FungalNetworkPath(this.markers[1], this.groveStations[1], false),
+        new FungalNetworkPath(this.markers[2], this.groveStations[2], false)
       ];
     }
 
@@ -585,7 +625,13 @@
         m.aligned = this.rings[idx] ? this.rings[idx].isAligned() : false;
       });
       this.switches.forEach((sw) => sw.updatePosition(cx, cy, baseRadius));
+      this.groveStations.forEach((st) => {
+        const r = baseRadius * st.radiusRatio;
+        st.x = cx + Math.cos(st.angle) * r;
+        st.y = cy + Math.sin(st.angle) * r;
+      });
       this.paths.forEach((p) => p.update());
+      this.branchPaths.forEach((p) => p.update());
       this.allAligned = this.rings.every((r) => r.isAligned());
     }
 
@@ -694,7 +740,16 @@
       ctx.restore();
 
       this.drawBearings(ctx, cx, cy, baseRadius);
+      for (const path of this.branchPaths) path.draw(ctx, cx, cy, time);
       for (const path of this.paths) path.draw(ctx, cx, cy, time);
+      for (const st of this.groveStations) {
+        ctx.save();
+        ctx.fillStyle = this.allAligned ? '#fbbf24' : 'rgba(94, 234, 212, 0.55)';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       for (const ring of this.rings) ring.draw(ctx, cx, cy, baseRadius);
       for (const marker of this.markers) marker.draw(ctx, time);
       for (const sw of this.switches) sw.draw(ctx);
