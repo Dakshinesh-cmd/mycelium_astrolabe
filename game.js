@@ -268,6 +268,8 @@
   const hudObjective = document.getElementById('hudObjective');
   const hudAlignmentStatus = document.getElementById('hudAlignmentStatus');
   const nextConstellationBtn = document.getElementById('nextConstellationBtn');
+  const tutorialBanner = document.getElementById('tutorialBanner');
+  const tutorialText = document.getElementById('tutorialText');
 
   let currentScreen = 'menu';
   let selectedLevel = { id: '1', name: 'Spore Awakening' };
@@ -827,6 +829,9 @@
     constellationSolved = false;
     hudObjective.textContent = `Triangulations: 0 / ${triangulationsTarget}`;
     nextConstellationBtn.classList.add('hidden');
+    tutorialBanner.classList.toggle('hidden', selectedLevel.id !== '1');
+    tutorialText.innerHTML =
+      'Click <b>R1–R3</b> or use <b>Arrow Keys</b> (↑/↓ select ring, ←/→ rotate) to align each ring\'s notch with its golden star target.';
     astrolabe.loadConstellation(0);
     showScreen('game');
   });
@@ -888,6 +893,13 @@
           hudObjective.textContent = `Triangulations: ${triangulationsCompleted} / ${triangulationsTarget}`;
           if (triangulationsCompleted < triangulationsTarget) {
             nextConstellationBtn.classList.remove('hidden');
+            if (selectedLevel.id === '1') {
+              tutorialText.innerHTML =
+                'Great! All three star bearings are aligned. Click <b>Next Constellation</b> above to practice the next pattern.';
+            }
+          } else if (selectedLevel.id === '1') {
+            tutorialText.innerHTML =
+              'Tutorial complete! You have harmonized all constellations in <b>Spore Awakening</b>.';
           }
         }
         hudAlignmentStatus.textContent =
