@@ -8,6 +8,70 @@
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+
+  <!-- Main Menu Screen -->
+  <main id="menuScreen" class="screen active" aria-label="Main Menu">
+    <div class="menu-panel">
+      <header class="title-block">
+        <p class="eyebrow">Subterranean Fungal Grove</p>
+        <h1 class="game-title">Mycelium Astrolabe</h1>
+        <p class="subtitle">Chart the living underground network and align the bioluminescent nodes.</p>
+      </header>
+
+      <div class="menu-actions">
+        <button id="startGameBtn" class="btn btn-primary" type="button">Start Game</button>
+        <button id="instructionsBtn" class="btn btn-secondary" type="button">Instructions</button>
+      </div>
+
+      <section class="level-section" aria-label="Level Selection">
+        <h2 class="section-heading">Select Grove Sector</h2>
+        <div class="level-grid" id="levelGrid">
+          <button class="level-card selected" type="button" data-level="1" data-name="Spore Awakening">
+            <span class="level-num">01</span>
+            <span class="level-name">Spore Awakening</span>
+            <span class="level-desc">Gentle currents &amp; basic nodes</span>
+          </button>
+          <button class="level-card" type="button" data-level="2" data-name="Hyphal Bridges">
+            <span class="level-num">02</span>
+            <span class="level-name">Hyphal Bridges</span>
+            <span class="level-desc">Branching roots &amp; dual rings</span>
+          </button>
+          <button class="level-card" type="button" data-level="3" data-name="Astrolabe Nexus">
+            <span class="level-num">03</span>
+            <span class="level-name">Astrolabe Nexus</span>
+            <span class="level-desc">Deep cavern &amp; harmonic alignment</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Instructions Screen -->
+  <section id="instructionsScreen" class="screen" aria-label="Instructions">
+    <div class="menu-panel instructions-panel">
+      <h2 class="screen-title">How to Play</h2>
+      <ul class="instructions-list">
+        <li><strong>Observe the Grove:</strong> Each sector contains dormant fungal nodes and glowing astrolabe rings.</li>
+        <li><strong>Connect &amp; Align:</strong> Rotate rings and guide mycelium threads to link matching bioluminescent nodes.</li>
+        <li><strong>Sustain the Network:</strong> Complete the circuit before the cavern's ambient energy fades.</li>
+      </ul>
+      <div class="menu-actions">
+        <button id="backFromInstructionsBtn" class="btn btn-secondary" type="button">Back to Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gameplay HUD Overlay -->
+  <section id="gameScreen" class="screen game-hud" aria-label="Gameplay">
+    <div class="hud-bar">
+      <div class="hud-info">
+        <span class="hud-label">Sector <span id="hudLevelNum">01</span></span>
+        <strong id="hudLevelName">Spore Awakening</strong>
+      </div>
+      <button id="backToMenuBtn" class="btn btn-small" type="button">Menu</button>
+    </div>
+  </section>
+
   <script src="game.js"></script>
 </body>
 </html>

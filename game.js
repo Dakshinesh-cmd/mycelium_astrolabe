@@ -252,22 +252,50 @@
     }
   }
 
-  function drawTitle() {
-    ctx.save();
-    ctx.fillStyle = 'rgba(230, 237, 243, 0.92)';
-    ctx.font = '600 44px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(45, 212, 191, 0.35)';
-    ctx.shadowBlur = 18;
-    ctx.fillText('Mycelium Astrolabe', width / 2, height * 0.44);
+  const screens = {
+    menu: document.getElementById('menuScreen'),
+    instructions: document.getElementById('instructionsScreen'),
+    game: document.getElementById('gameScreen')
+  };
 
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.78)';
-    ctx.font = '400 15px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillText('Subterranean Fungal Grove', width / 2, height * 0.44 + 38);
-    ctx.restore();
+  const startGameBtn = document.getElementById('startGameBtn');
+  const instructionsBtn = document.getElementById('instructionsBtn');
+  const backFromInstructionsBtn = document.getElementById('backFromInstructionsBtn');
+  const backToMenuBtn = document.getElementById('backToMenuBtn');
+  const levelCards = document.querySelectorAll('.level-card');
+  const hudLevelNum = document.getElementById('hudLevelNum');
+  const hudLevelName = document.getElementById('hudLevelName');
+
+  let currentScreen = 'menu';
+  let selectedLevel = { id: '1', name: 'Spore Awakening' };
+
+  function showScreen(name) {
+    currentScreen = name;
+    Object.entries(screens).forEach(([key, el]) => {
+      el.classList.toggle('active', key === name);
+    });
   }
+
+  levelCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      levelCards.forEach((c) => c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedLevel = {
+        id: card.dataset.level,
+        name: card.dataset.name
+      };
+    });
+  });
+
+  startGameBtn.addEventListener('click', () => {
+    hudLevelNum.textContent = selectedLevel.id.padStart(2, '0');
+    hudLevelName.textContent = selectedLevel.name;
+    showScreen('game');
+  });
+
+  instructionsBtn.addEventListener('click', () => showScreen('instructions'));
+  backFromInstructionsBtn.addEventListener('click', () => showScreen('menu'));
+  backToMenuBtn.addEventListener('click', () => showScreen('menu'));
 
   function render(time) {
     drawBackground();
@@ -275,7 +303,16 @@
     drawMyceliumRoots(time);
     drawMushrooms(time);
     updateAndDrawSpores(time);
-    drawTitle();
+
+    if (currentScreen === 'game') {
+      // Placeholder subtle indicator for active gameplay canvas
+      ctx.save();
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.font = '400 15px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Sector ${selectedLevel.id.padStart(2, '0')}: ${selectedLevel.name}`, width / 2, height * 0.5);
+      ctx.restore();
+    }
 
     requestAnimationFrame(render);
   }
