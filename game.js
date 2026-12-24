@@ -256,6 +256,7 @@
     menu: document.getElementById('menuScreen'),
     instructions: document.getElementById('instructionsScreen'),
     game: document.getElementById('gameScreen'),
+    win: document.getElementById('winScreen'),
     lose: document.getElementById('loseScreen')
   };
 
@@ -274,6 +275,9 @@
   const muteBtn = document.getElementById('muteBtn');
   const retryLevelBtn = document.getElementById('retryLevelBtn');
   const loseToMenuBtn = document.getElementById('loseToMenuBtn');
+  const winRestartBtn = document.getElementById('winRestartBtn');
+  const winToMenuBtn = document.getElementById('winToMenuBtn');
+  const winSummary = document.getElementById('winSummary');
   const tutorialBanner = document.getElementById('tutorialBanner');
   const tutorialText = document.getElementById('tutorialText');
   // --- Lightweight Web Audio Sound Engine ---
@@ -1050,6 +1054,8 @@
   startGameBtn.addEventListener('click', startLevel);
   retryLevelBtn.addEventListener('click', startLevel);
   loseToMenuBtn.addEventListener('click', () => showScreen('menu'));
+  winRestartBtn.addEventListener('click', startLevel);
+  winToMenuBtn.addEventListener('click', () => showScreen('menu'));
 
   nextConstellationBtn.addEventListener('click', () => {
     constellationSolved = false;
@@ -1197,9 +1203,17 @@
               tutorialText.innerHTML =
                 'Great! All three star bearings are aligned. Click <b>Next Constellation</b> above to practice the next pattern.';
             }
-          } else if (selectedLevel.id === '1') {
-            tutorialText.innerHTML =
-              'Tutorial complete! You have harmonized all constellations in <b>Spore Awakening</b>.';
+          } else {
+            if (selectedLevel.id === '1') {
+              tutorialText.innerHTML =
+                'Tutorial complete! You have harmonized all constellations in <b>Spore Awakening</b>.';
+            }
+            winSummary.textContent = `You completed all ${triangulationsTarget} star triangulations in ${selectedLevel.name} with ${formatTime(levelTimeRemaining)} remaining.`;
+            setTimeout(() => {
+              if (currentScreen === 'game' && triangulationsCompleted >= triangulationsTarget) {
+                showScreen('win');
+              }
+            }, 900);
           }
         }
         hudAlignmentStatus.textContent =

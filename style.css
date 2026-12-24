@@ -359,6 +359,11 @@ body {
   text-shadow: 0 0 18px rgba(244, 63, 94, 0.45);
 }
 
+.win-title {
+  color: #fde68a;
+  text-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+}
+
 .hidden {
   display: none !important;
 }
