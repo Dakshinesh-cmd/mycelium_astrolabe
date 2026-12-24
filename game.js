@@ -274,6 +274,26 @@
   const loseToMenuBtn = document.getElementById('loseToMenuBtn');
   const tutorialBanner = document.getElementById('tutorialBanner');
   const tutorialText = document.getElementById('tutorialText');
+  const feedbackToast = document.getElementById('feedbackToast');
+  let feedbackTimeout = null;
+
+  function showFeedback(message) {
+    feedbackToast.textContent = message;
+    feedbackToast.classList.remove('hidden');
+    clearTimeout(feedbackTimeout);
+    feedbackTimeout = setTimeout(() => {
+      feedbackToast.classList.add('hidden');
+    }, 2400);
+  }
+
+  function distToSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
 
   let currentScreen = 'menu';
   let selectedLevel = { id: '1', name: 'Spore Awakening' };
@@ -550,7 +570,10 @@
     }
 
     trigger(astrolabe) {
-      if (this.isLocked(performance.now())) return;
+      if (this.isLocked(performance.now())) {
+        showFeedback(`Switch ${this.label} is temporarily locked by EMP.`);
+        return;
+      }
       astrolabe.selectRing(this.ringIndex);
       astrolabe.rotateSelectedRing(1);
       this.activeFlash = 1;
@@ -720,12 +743,14 @@
         }
       }
       if (selectedLevel.id === '1' && triangulationsCompleted >= 1) {
-        for (const dn of this.deadEndNodes) {
-          if (Math.hypot(px - dn.x, py - dn.y) <= 16) {
+        for (let i = 0; i < this.deadEndNodes.length; i++) {
+          const dn = this.deadEndNodes[i];
+          const from = this.markers[i % this.markers.length];
+          const hitNode = Math.hypot(px - dn.x, py - dn.y) <= 16;
+          const hitPath = distToSegment(px, py, from.x, from.y, dn.x, dn.y) <= 10;
+          if (hitNode || hitPath) {
             dn.warnFlash = 1;
-            tutorialBanner.classList.remove('hidden');
-            tutorialText.innerHTML =
-              '<span style="color:#fda4af"><b>Blocked Pathway:</b></span> That dormant spore dead-end cannot carry the signal. Follow the glowing teal/gold routes.';
+            showFeedback('Blocked Pathway: Dormant spore dead-end cannot carry the signal.');
             return true;
           }
         }
