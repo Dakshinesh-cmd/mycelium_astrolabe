@@ -265,6 +265,7 @@
   const levelCards = document.querySelectorAll('.level-card');
   const hudLevelNum = document.getElementById('hudLevelNum');
   const hudLevelName = document.getElementById('hudLevelName');
+  const hudAlignmentStatus = document.getElementById('hudAlignmentStatus');
 
   let currentScreen = 'menu';
   let selectedLevel = { id: '1', name: 'Spore Awakening' };
@@ -629,13 +630,62 @@
       return false;
     }
 
+    drawBearings(ctx, cx, cy, baseRadius) {
+      const outerR = baseRadius * 1.04;
+
+      // Outer bearing compass circle
+      ctx.save();
+      ctx.strokeStyle = this.allAligned
+        ? 'rgba(251, 191, 36, 0.45)'
+        : 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Target star bearing indicators & sightlines
+      this.markers.forEach((m, idx) => {
+        const bx = cx + Math.cos(m.angle) * outerR;
+        const by = cy + Math.sin(m.angle) * outerR;
+        const deg = Math.round(((m.angle * 180) / Math.PI + 360) % 360);
+
+        // Faint radial sightline from outer bearing to star marker
+        ctx.strokeStyle = m.aligned
+          ? 'rgba(251, 191, 36, 0.45)'
+          : 'rgba(94, 234, 212, 0.18)';
+        ctx.lineWidth = m.aligned ? 1.5 : 1;
+        ctx.setLineDash([3, 5]);
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Bearing diamond indicator
+        ctx.fillStyle = m.aligned ? '#fbbf24' : '#5eead4';
+        ctx.beginPath();
+        ctx.arc(bx, by, m.aligned ? 4.5 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bearing degree label
+        const lx = cx + Math.cos(m.angle) * (outerR + 18);
+        const ly = cy + Math.sin(m.angle) * (outerR + 18);
+        ctx.fillStyle = m.aligned ? '#fde68a' : 'rgba(148, 163, 184, 0.8)';
+        ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`R${idx + 1} · ${deg}°`, lx, ly);
+      });
+      ctx.restore();
+    }
+
     draw(ctx, w, h, time) {
       const { cx, cy, baseRadius } = this.getGeometry(w, h);
 
       // Central astrolabe hub
       ctx.save();
-      ctx.fillStyle = 'rgba(20, 83, 89, 0.35)';
-      ctx.strokeStyle = 'rgba(45, 212, 191, 0.4)';
+      ctx.fillStyle = this.allAligned ? 'rgba(251, 191, 36, 0.28)' : 'rgba(20, 83, 89, 0.35)';
+      ctx.strokeStyle = this.allAligned ? '#fbbf24' : 'rgba(45, 212, 191, 0.4)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(cx, cy, 16, 0, Math.PI * 2);
@@ -643,6 +693,7 @@
       ctx.stroke();
       ctx.restore();
 
+      this.drawBearings(ctx, cx, cy, baseRadius);
       for (const path of this.paths) path.draw(ctx, cx, cy, time);
       for (const ring of this.rings) ring.draw(ctx, cx, cy, baseRadius);
       for (const marker of this.markers) marker.draw(ctx, time);
@@ -719,6 +770,15 @@
     if (currentScreen === 'game') {
       astrolabe.update(width, height);
       astrolabe.draw(ctx, width, height, time);
+
+      if (astrolabe.allAligned) {
+        hudAlignmentStatus.textContent = 'All Bearings Aligned';
+        hudAlignmentStatus.classList.add('aligned');
+      } else {
+        const alignedCount = astrolabe.rings.filter((r) => r.isAligned()).length;
+        hudAlignmentStatus.textContent = `Bearings: ${alignedCount} / ${astrolabe.rings.length}`;
+        hudAlignmentStatus.classList.remove('aligned');
+      }
     }
 
     requestAnimationFrame(render);
