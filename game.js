@@ -562,7 +562,10 @@
   }
 
   class AstrolabeDevice {
-    constructor() {
+    constructor(centerXRatio = 0.5, centerYRatio = 0.53, scaleRatio = 0.3) {
+      this.centerXRatio = centerXRatio;
+      this.centerYRatio = centerYRatio;
+      this.scaleRatio = scaleRatio;
       this.rings = [
         new AltitudeRing({ index: 0, radiusRatio: 0.42, stepCount: 8, startStep: 2, targetStep: 0 }),
         new AltitudeRing({ index: 1, radiusRatio: 0.66, stepCount: 8, startStep: 5, targetStep: 2 }),
@@ -612,9 +615,9 @@
 
     getGeometry(w, h) {
       return {
-        cx: w * 0.5,
-        cy: h * 0.53,
-        baseRadius: Math.min(w, h) * 0.3
+        cx: w * this.centerXRatio,
+        cy: h * this.centerYRatio,
+        baseRadius: Math.min(w, h) * this.scaleRatio
       };
     }
 
@@ -873,7 +876,14 @@
     }
   }
 
-  const astrolabe = new AstrolabeDevice();
+  const astrolabe = new AstrolabeDevice(0.5, 0.53, 0.3);
+  const leftAstrolabe = new AstrolabeDevice(0.3, 0.54, 0.21);
+  const rightAstrolabe = new AstrolabeDevice(0.7, 0.54, 0.21);
+  let activeKeyboardAstrolabe = astrolabe;
+
+  function getActiveDevices() {
+    return selectedLevel.id === '2' ? [leftAstrolabe, rightAstrolabe] : [astrolabe];
+  }
 
   function showScreen(name) {
     currentScreen = name;
@@ -904,6 +914,9 @@
     tutorialText.innerHTML =
       'Click <b>R1–R3</b> or use <b>Arrow Keys</b> (↑/↓ select ring, ←/→ rotate) to align each ring\'s notch with its golden star target.';
     astrolabe.loadConstellation(0);
+    leftAstrolabe.loadConstellation(0);
+    rightAstrolabe.loadConstellation(1);
+    activeKeyboardAstrolabe = selectedLevel.id === '2' ? leftAstrolabe : astrolabe;
     showScreen('game');
   });
 
@@ -911,6 +924,8 @@
     constellationSolved = false;
     nextConstellationBtn.classList.add('hidden');
     astrolabe.loadConstellation(triangulationsCompleted);
+    leftAstrolabe.loadConstellation(triangulationsCompleted);
+    rightAstrolabe.loadConstellation(triangulationsCompleted + 1);
   });
 
   instructionsBtn.addEventListener('click', () => showScreen('instructions'));
@@ -922,27 +937,43 @@
       canvas.style.cursor = 'default';
       return;
     }
-    const over = astrolabe.handlePointerMove(e.clientX, e.clientY);
+    const over = getActiveDevices().some((dev) => dev.handlePointerMove(e.clientX, e.clientY));
     canvas.style.cursor = over ? 'pointer' : 'default';
   });
 
   canvas.addEventListener('pointerdown', (e) => {
     if (currentScreen !== 'game') return;
-    astrolabe.handlePointerDown(e.clientX, e.clientY);
+    for (const dev of getActiveDevices()) {
+      if (dev.handlePointerDown(e.clientX, e.clientY)) {
+        activeKeyboardAstrolabe = dev;
+        break;
+      }
+    }
   });
 
   window.addEventListener('keydown', (e) => {
     if (currentScreen !== 'game') return;
+    if (e.key === 'Tab' && selectedLevel.id === '2') {
+      e.preventDefault();
+      activeKeyboardAstrolabe =
+        activeKeyboardAstrolabe === leftAstrolabe ? rightAstrolabe : leftAstrolabe;
+      return;
+    }
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-      astrolabe.rotateSelectedRing(-1);
+      activeKeyboardAstrolabe.rotateSelectedRing(-1);
     } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-      astrolabe.rotateSelectedRing(1);
+      activeKeyboardAstrolabe.rotateSelectedRing(1);
     } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
-      astrolabe.selectRing((astrolabe.selectedRingIndex + 1) % astrolabe.rings.length);
+      activeKeyboardAstrolabe.selectRing(
+        (activeKeyboardAstrolabe.selectedRingIndex + 1) % activeKeyboardAstrolabe.rings.length
+      );
     } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
-      astrolabe.selectRing((astrolabe.selectedRingIndex + astrolabe.rings.length - 1) % astrolabe.rings.length);
+      activeKeyboardAstrolabe.selectRing(
+        (activeKeyboardAstrolabe.selectedRingIndex + activeKeyboardAstrolabe.rings.length - 1) %
+          activeKeyboardAstrolabe.rings.length
+      );
     } else if (e.key === '1' || e.key === '2' || e.key === '3') {
-      astrolabe.selectRing(Number(e.key) - 1);
+      activeKeyboardAstrolabe.selectRing(Number(e.key) - 1);
     }
   });
 
@@ -954,10 +985,28 @@
     updateAndDrawSpores(time);
 
     if (currentScreen === 'game') {
-      astrolabe.update(width, height);
-      astrolabe.draw(ctx, width, height, time);
+      const devices = getActiveDevices();
+      if (selectedLevel.id === '2') {
+        // Split-lane ambient divider & bridging hyphae
+        ctx.save();
+        ctx.strokeStyle = 'rgba(167, 139, 250, 0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.moveTo(width * 0.5, height * 0.16);
+        ctx.lineTo(width * 0.5, height * 0.86);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
 
-      if (astrolabe.allAligned) {
+      devices.forEach((dev) => {
+        dev.update(width, height);
+        dev.draw(ctx, width, height, time);
+      });
+
+      const allDevicesAligned = devices.every((dev) => dev.allAligned);
+      if (allDevicesAligned) {
         if (!constellationSolved) {
           constellationSolved = true;
           triangulationsCompleted = Math.min(triangulationsTarget, triangulationsCompleted + 1);
@@ -979,8 +1028,12 @@
             : 'Triangulation Complete!';
         hudAlignmentStatus.classList.add('aligned');
       } else {
-        const alignedCount = astrolabe.rings.filter((r) => r.isAligned()).length;
-        hudAlignmentStatus.textContent = `Bearings: ${alignedCount} / ${astrolabe.rings.length}`;
+        const totalRings = devices.reduce((sum, d) => sum + d.rings.length, 0);
+        const alignedCount = devices.reduce(
+          (sum, d) => sum + d.rings.filter((r) => r.isAligned()).length,
+          0
+        );
+        hudAlignmentStatus.textContent = `Bearings: ${alignedCount} / ${totalRings}`;
         hudAlignmentStatus.classList.remove('aligned');
 
         if (selectedLevel.id === '1' && triangulationsCompleted === 0) {
