@@ -276,6 +276,9 @@
   let triangulationsCompleted = 0;
   const triangulationsTarget = 3;
   let constellationSolved = false;
+  let lastUsedSwitch = null;
+  let empNextTime = 0;
+  let empWaveAlpha = 0;
 
   // --- Interactive Game Object Classes ---
 
@@ -516,6 +519,11 @@
       this.radius = 15;
       this.hovered = false;
       this.activeFlash = 0;
+      this.lockedUntil = 0;
+    }
+
+    isLocked(time) {
+      return time < this.lockedUntil;
     }
 
     updatePosition(cx, cy, baseRadius) {
@@ -529,34 +537,41 @@
     }
 
     trigger(astrolabe) {
+      if (this.isLocked(performance.now())) return;
       astrolabe.selectRing(this.ringIndex);
       astrolabe.rotateSelectedRing(1);
       this.activeFlash = 1;
+      lastUsedSwitch = this;
     }
 
-    draw(ctx) {
+    draw(ctx, time = performance.now()) {
       if (this.activeFlash > 0) this.activeFlash = Math.max(0, this.activeFlash - 0.06);
+      const locked = this.isLocked(time);
 
       ctx.save();
-      ctx.fillStyle = this.hovered
-        ? 'rgba(20, 83, 89, 0.9)'
-        : 'rgba(13, 22, 34, 0.85)';
-      ctx.strokeStyle = this.activeFlash > 0
-        ? '#fbbf24'
+      ctx.fillStyle = locked
+        ? 'rgba(76, 29, 49, 0.85)'
         : this.hovered
-          ? '#5eead4'
-          : 'rgba(45, 212, 191, 0.45)';
+          ? 'rgba(20, 83, 89, 0.9)'
+          : 'rgba(13, 22, 34, 0.85)';
+      ctx.strokeStyle = locked
+        ? '#f43f5e'
+        : this.activeFlash > 0
+          ? '#fbbf24'
+          : this.hovered
+            ? '#5eead4'
+            : 'rgba(45, 212, 191, 0.45)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#e2e8f0';
+      ctx.fillStyle = locked ? '#fda4af' : '#e2e8f0';
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(this.label, this.x, this.y);
+      ctx.fillText(locked ? 'LOCK' : this.label, this.x, this.y);
       ctx.restore();
     }
   }
@@ -856,7 +871,7 @@
       }
       for (const ring of this.rings) ring.draw(ctx, cx, cy, baseRadius);
       for (const marker of this.markers) marker.draw(ctx, time);
-      for (const sw of this.switches) sw.draw(ctx);
+      for (const sw of this.switches) sw.draw(ctx, time);
 
       // Tutorial highlight on the next unaligned switch in Level 1
       if (selectedLevel.id === '1' && triangulationsCompleted === 0 && !this.allAligned) {
@@ -917,6 +932,9 @@
     leftAstrolabe.loadConstellation(0);
     rightAstrolabe.loadConstellation(1);
     activeKeyboardAstrolabe = selectedLevel.id === '2' ? leftAstrolabe : astrolabe;
+    lastUsedSwitch = null;
+    empNextTime = performance.now() + 9000;
+    empWaveAlpha = 0;
     showScreen('game');
   });
 
@@ -997,6 +1015,31 @@
         ctx.lineTo(width * 0.5, height * 0.86);
         ctx.stroke();
         ctx.setLineDash([]);
+
+        // Periodic EMP pulse system
+        const timeUntilEmp = empNextTime - time;
+        if (timeUntilEmp <= 2500 && timeUntilEmp > 0) {
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.9)';
+          ctx.font = '600 13px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚠ EMP Surge Incoming…', width * 0.5, height * 0.13);
+        } else if (timeUntilEmp <= 0) {
+          empNextTime = time + 10000;
+          empWaveAlpha = 0.8;
+          if (lastUsedSwitch) {
+            lastUsedSwitch.lockedUntil = time + 4000;
+          }
+        }
+
+        if (empWaveAlpha > 0) {
+          empWaveAlpha = Math.max(0, empWaveAlpha - 0.02);
+          const waveR = (1 - empWaveAlpha / 0.8) * Math.max(width, height) * 0.45;
+          ctx.strokeStyle = `rgba(244, 63, 94, ${empWaveAlpha})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(width * 0.5, height * 0.54, waveR, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
