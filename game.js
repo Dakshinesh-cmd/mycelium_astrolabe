@@ -799,6 +799,22 @@
       for (const ring of this.rings) ring.draw(ctx, cx, cy, baseRadius);
       for (const marker of this.markers) marker.draw(ctx, time);
       for (const sw of this.switches) sw.draw(ctx);
+
+      // Tutorial highlight on the next unaligned switch in Level 1
+      if (selectedLevel.id === '1' && triangulationsCompleted === 0 && !this.allAligned) {
+        const nextRingIdx = this.rings.findIndex((r) => !r.isAligned());
+        const targetSw = this.switches[nextRingIdx];
+        if (targetSw) {
+          const pulseR = targetSw.radius + 6 + 3 * Math.sin(time * 0.006);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(targetSw.x, targetSw.y, pulseR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
     }
   }
 
@@ -911,6 +927,15 @@
         const alignedCount = astrolabe.rings.filter((r) => r.isAligned()).length;
         hudAlignmentStatus.textContent = `Bearings: ${alignedCount} / ${astrolabe.rings.length}`;
         hudAlignmentStatus.classList.remove('aligned');
+
+        if (selectedLevel.id === '1' && triangulationsCompleted === 0) {
+          const nextIdx = astrolabe.rings.findIndex((r) => !r.isAligned());
+          if (nextIdx >= 0) {
+            const deg = Math.round(((astrolabe.rings[nextIdx].targetAngle * 180) / Math.PI + 360) % 360);
+            tutorialText.innerHTML =
+              `Step ${nextIdx + 1} of 3: Click <b>R${nextIdx + 1}</b> (or use <b>Arrow Keys</b>) to align Ring ${nextIdx + 1} to <b>${deg}°</b>.`;
+          }
+        }
       }
     }
 
