@@ -269,6 +269,317 @@
   let currentScreen = 'menu';
   let selectedLevel = { id: '1', name: 'Spore Awakening' };
 
+  // --- Interactive Game Object Classes ---
+
+  class StarMarker {
+    constructor({ id, angle, radiusRatio, color = '#5eead4', label = '' }) {
+      this.id = id;
+      this.angle = angle;
+      this.radiusRatio = radiusRatio;
+      this.color = color;
+      this.label = label;
+      this.x = 0;
+      this.y = 0;
+      this.radius = 9;
+      this.hovered = false;
+      this.aligned = false;
+      this.pulsePhase = id * 1.3;
+    }
+
+    updatePosition(cx, cy, baseRadius) {
+      const r = baseRadius * this.radiusRatio;
+      this.x = cx + Math.cos(this.angle) * r;
+      this.y = cy + Math.sin(this.angle) * r;
+    }
+
+    contains(px, py) {
+      return Math.hypot(px - this.x, py - this.y) <= this.radius + 8;
+    }
+
+    draw(ctx, time) {
+      const pulse = 0.85 + 0.15 * Math.sin(time * 0.004 + this.pulsePhase);
+      const glowR = (this.aligned ? 28 : this.hovered ? 22 : 16) * pulse;
+
+      const glow = ctx.createRadialGradient(this.x, this.y, 1, this.x, this.y, glowR);
+      glow.addColorStop(0, this.aligned ? 'rgba(251, 191, 36, 0.75)' : 'rgba(94, 234, 212, 0.55)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4-point star shape
+      const outer = (this.hovered ? 10 : 8) * pulse;
+      const inner = outer * 0.38;
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.fillStyle = this.aligned ? '#fde68a' : this.color;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 === 0 ? outer : inner;
+        const a = (i * Math.PI) / 4;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  class FungalNetworkPath {
+    constructor(fromMarker, toMarker) {
+      this.from = fromMarker;
+      this.to = toMarker;
+      this.active = false;
+    }
+
+    update() {
+      this.active = this.from.aligned && this.to.aligned;
+    }
+
+    draw(ctx, cx, cy, time) {
+      const midX = (this.from.x + this.to.x) * 0.5;
+      const midY = (this.from.y + this.to.y) * 0.5;
+      const cpX = midX + (cx - midX) * 0.25;
+      const cpY = midY + (cy - midY) * 0.25;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(this.from.x, this.from.y);
+      ctx.quadraticCurveTo(cpX, cpY, this.to.x, this.to.y);
+
+      if (this.active) {
+        const pulse = 0.65 + 0.35 * Math.sin(time * 0.005);
+        ctx.strokeStyle = `rgba(251, 191, 36, ${0.55 + pulse * 0.35})`;
+        ctx.lineWidth = 3;
+        ctx.shadowColor = 'rgba(251, 191, 36, 0.6)';
+        ctx.shadowBlur = 10;
+      } else {
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.28)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 6]);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  class AltitudeRing {
+    constructor({ index, radiusRatio, angle = 0, targetAngle = 0, color = '#2dd4bf' }) {
+      this.index = index;
+      this.radiusRatio = radiusRatio;
+      this.angle = angle;
+      this.targetAngle = targetAngle;
+      this.color = color;
+      this.notchAngle = 0; // Local angle of alignment notch
+      this.hovered = false;
+    }
+
+    rotateBy(deltaRad) {
+      this.angle = (this.angle + deltaRad) % (Math.PI * 2);
+    }
+
+    isAligned(tolerance = 0.22) {
+      const diff = Math.atan2(
+        Math.sin(this.angle - this.targetAngle),
+        Math.cos(this.angle - this.targetAngle)
+      );
+      return Math.abs(diff) <= tolerance;
+    }
+
+    draw(ctx, cx, cy, baseRadius) {
+      const r = baseRadius * this.radiusRatio;
+      const aligned = this.isAligned();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(this.angle);
+
+      // Main ring circle
+      ctx.strokeStyle = aligned
+        ? 'rgba(251, 191, 36, 0.85)'
+        : this.hovered
+          ? 'rgba(125, 249, 255, 0.75)'
+          : 'rgba(45, 212, 191, 0.45)';
+      ctx.lineWidth = aligned ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Degree ticks
+      const tickCount = 24;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < tickCount; i++) {
+        const a = (i / tickCount) * Math.PI * 2;
+        const inner = r - (i % 6 === 0 ? 8 : 4);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        ctx.stroke();
+      }
+
+      // Alignment notch marker on the ring
+      ctx.fillStyle = aligned ? '#fbbf24' : '#5eead4';
+      ctx.beginPath();
+      ctx.arc(r, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  class AlignmentSwitch {
+    constructor({ id, ringIndex, angle, label }) {
+      this.id = id;
+      this.ringIndex = ringIndex;
+      this.angle = angle;
+      this.label = label;
+      this.x = 0;
+      this.y = 0;
+      this.radius = 15;
+      this.hovered = false;
+      this.activeFlash = 0;
+    }
+
+    updatePosition(cx, cy, baseRadius) {
+      const r = baseRadius * 1.18;
+      this.x = cx + Math.cos(this.angle) * r;
+      this.y = cy + Math.sin(this.angle) * r;
+    }
+
+    contains(px, py) {
+      return Math.hypot(px - this.x, py - this.y) <= this.radius + 4;
+    }
+
+    trigger(astrolabe) {
+      const ring = astrolabe.rings[this.ringIndex];
+      if (ring) {
+        ring.rotateBy(Math.PI / 6);
+        this.activeFlash = 1;
+      }
+    }
+
+    draw(ctx) {
+      if (this.activeFlash > 0) this.activeFlash = Math.max(0, this.activeFlash - 0.06);
+
+      ctx.save();
+      ctx.fillStyle = this.hovered
+        ? 'rgba(20, 83, 89, 0.9)'
+        : 'rgba(13, 22, 34, 0.85)';
+      ctx.strokeStyle = this.activeFlash > 0
+        ? '#fbbf24'
+        : this.hovered
+          ? '#5eead4'
+          : 'rgba(45, 212, 191, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(this.label, this.x, this.y);
+      ctx.restore();
+    }
+  }
+
+  class AstrolabeDevice {
+    constructor() {
+      this.rings = [
+        new AltitudeRing({ index: 0, radiusRatio: 0.42, angle: 0.6, targetAngle: 0 }),
+        new AltitudeRing({ index: 1, radiusRatio: 0.66, angle: 2.1, targetAngle: Math.PI * 0.5 }),
+        new AltitudeRing({ index: 2, radiusRatio: 0.9, angle: 4.0, targetAngle: Math.PI })
+      ];
+
+      this.switches = [
+        new AlignmentSwitch({ id: 0, ringIndex: 0, angle: -Math.PI * 0.75, label: 'R1' }),
+        new AlignmentSwitch({ id: 1, ringIndex: 1, angle: -Math.PI * 0.25, label: 'R2' }),
+        new AlignmentSwitch({ id: 2, ringIndex: 2, angle: Math.PI * 0.5, label: 'R3' })
+      ];
+
+      this.markers = [
+        new StarMarker({ id: 0, angle: 0, radiusRatio: 0.42, label: 'Alpha' }),
+        new StarMarker({ id: 1, angle: Math.PI * 0.5, radiusRatio: 0.66, label: 'Beta' }),
+        new StarMarker({ id: 2, angle: Math.PI, radiusRatio: 0.9, label: 'Gamma' })
+      ];
+
+      this.paths = [
+        new FungalNetworkPath(this.markers[0], this.markers[1]),
+        new FungalNetworkPath(this.markers[1], this.markers[2]),
+        new FungalNetworkPath(this.markers[2], this.markers[0])
+      ];
+    }
+
+    getGeometry(w, h) {
+      return {
+        cx: w * 0.5,
+        cy: h * 0.53,
+        baseRadius: Math.min(w, h) * 0.3
+      };
+    }
+
+    update(w, h) {
+      const { cx, cy, baseRadius } = this.getGeometry(w, h);
+      this.markers.forEach((m, idx) => {
+        m.updatePosition(cx, cy, baseRadius);
+        m.aligned = this.rings[idx] ? this.rings[idx].isAligned() : false;
+      });
+      this.switches.forEach((sw) => sw.updatePosition(cx, cy, baseRadius));
+      this.paths.forEach((p) => p.update());
+    }
+
+    handlePointerMove(px, py) {
+      let overInteractive = false;
+      for (const sw of this.switches) {
+        sw.hovered = sw.contains(px, py);
+        if (sw.hovered) overInteractive = true;
+      }
+      for (const m of this.markers) {
+        m.hovered = m.contains(px, py);
+        if (m.hovered) overInteractive = true;
+      }
+      return overInteractive;
+    }
+
+    handlePointerDown(px, py) {
+      for (const sw of this.switches) {
+        if (sw.contains(px, py)) {
+          sw.trigger(this);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    draw(ctx, w, h, time) {
+      const { cx, cy, baseRadius } = this.getGeometry(w, h);
+
+      // Central astrolabe hub
+      ctx.save();
+      ctx.fillStyle = 'rgba(20, 83, 89, 0.35)';
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.4)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      for (const path of this.paths) path.draw(ctx, cx, cy, time);
+      for (const ring of this.rings) ring.draw(ctx, cx, cy, baseRadius);
+      for (const marker of this.markers) marker.draw(ctx, time);
+      for (const sw of this.switches) sw.draw(ctx);
+    }
+  }
+
+  const astrolabe = new AstrolabeDevice();
+
   function showScreen(name) {
     currentScreen = name;
     Object.entries(screens).forEach(([key, el]) => {
@@ -297,6 +608,20 @@
   backFromInstructionsBtn.addEventListener('click', () => showScreen('menu'));
   backToMenuBtn.addEventListener('click', () => showScreen('menu'));
 
+  canvas.addEventListener('pointermove', (e) => {
+    if (currentScreen !== 'game') {
+      canvas.style.cursor = 'default';
+      return;
+    }
+    const over = astrolabe.handlePointerMove(e.clientX, e.clientY);
+    canvas.style.cursor = over ? 'pointer' : 'default';
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (currentScreen !== 'game') return;
+    astrolabe.handlePointerDown(e.clientX, e.clientY);
+  });
+
   function render(time) {
     drawBackground();
     drawCavernSilhouettes();
@@ -305,13 +630,8 @@
     updateAndDrawSpores(time);
 
     if (currentScreen === 'game') {
-      // Placeholder subtle indicator for active gameplay canvas
-      ctx.save();
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
-      ctx.font = '400 15px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`Sector ${selectedLevel.id.padStart(2, '0')}: ${selectedLevel.name}`, width / 2, height * 0.5);
-      ctx.restore();
+      astrolabe.update(width, height);
+      astrolabe.draw(ctx, width, height, time);
     }
 
     requestAnimationFrame(render);
